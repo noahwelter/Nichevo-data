@@ -91,6 +91,22 @@ Set `LLM_API_KEY` to run extraction without `--no-llm`. The run writes
 problems, and `1` indicates an unexpected failure. Schedule data with
 validation problems is not published.
 
+### Automatic status
+
+The status is `ferry` while a ferry season covers today, unless a website alert plainly
+says otherwise about today:
+
+| Alert says | Status |
+| --- | --- |
+| The ice road is open | `ice_road` |
+| The windsled is running, or is interrupted for the day | `windsled` |
+| The ferry season has ended, and nothing says what replaced it | `unknown` |
+
+Plans ("will start Monday"), conditions ("until the ice road opens") and negated wording
+("has not started yet") don't switch it. With `unknown`, the app hides next departures and
+says "Check official sources". A date in an alert is not tracked: the status changes when
+the alert's wording does, or with an override.
+
 ### Manual status overrides
 
 Create `data/overrides.json` to override the automatic status, then run

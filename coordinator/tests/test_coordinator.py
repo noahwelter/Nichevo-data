@@ -179,6 +179,112 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(st["mode"], "ice_road")
         self.assertEqual(live.status({"seasons": []}, [], None, today)["mode"], "unknown")
 
+    def assert_modes(self, mode, *notices, disrupted=False):
+        for text in notices:
+            with self.subTest(text):
+                st = live.status(self.sched, [{"text": text}], None, dt.date(2027, 1, 5))
+                self.assertEqual((st["mode"], st["disrupted"]), (mode, disrupted))
+                self.assertEqual(st["message"], text)
+
+    def test_ended_ferry_season_is_unknown_rather_than_ferry(self):
+        self.assert_modes(
+            "unknown",
+            "Ferry service has ended for the season",
+            "The ferry season is over.",
+            "The ferries are done for the winter.",
+            "The Madeline Island Ferry is closed for the season.",
+            "Ferry service is suspended until spring.",
+            "As of last weekend, the Madeline Island Ferries are no longer running.",
+            "Due to ice, the ferry will not be running for the rest of the season. Ferry service has ended.",
+            "The last ferry of the season was Sunday.",
+            "The ferry has made its last run of the season.",
+            "Ferry service has been discontinued for the winter.",
+            "The ferry season has come to an end.",
+            "The ferry will not run again until spring.",
+            "Service has ended for the season.",
+            "Ferry service has ended for the season. The windsled has not started yet.",
+            "Ferry service has ended and the windsled will start Monday.",
+            "The ferry and windsled are done for the season.",
+        )
+        st = live.status(self.sched, [{"text": "Ferry service has ended."}], None, dt.date(2027, 1, 5))
+        self.assertEqual(st["source"], "advisory")
+
+    def test_services_that_have_not_started_do_not_replace_the_ferry(self):
+        self.assert_modes(
+            "ferry",
+            "Windsled has not started yet",
+            "The windsled hasn’t started.",
+            "The wind sled is not running yet.",
+            "The windsled is not up and running yet.",
+            "The windsled has yet to begin.",
+            "No windsled yet.",
+            "Windsled service will begin Monday.",
+            "Windsled starts January 10.",
+            "The windsled is expected to be running soon.",
+            "The windsled may start today.",
+            "The start of the windsled is delayed.",
+            "The windsled will start when the ferry season has ended.",
+            "The ferry is running until the windsled starts.",
+            "For windsled information call 715-747-5400.",
+            "The windsled season is over.",
+            "The windsled is done and the ferry is running again.",
+            "Neither the windsled nor the ice road is open.",
+            "The ice road is not open.",
+            "The ice road isn't open yet.",
+            "The ice road is expected to open next week.",
+            "The ice road is closed.",
+        )
+
+    def test_ferry_season_that_has_not_ended_stays_ferry(self):
+        self.assert_modes(
+            "ferry",
+            "Ferry service has not ended for the season.",
+            "The ferry season isn't over yet.",
+            "Ferry service will end for the season on Friday.",
+            "Today's trips will likely be the last of the season.",
+            "Ferry service has ended for the day.",
+            "The holiday ferry schedule has ended.",
+            "The fall ferry season has ended.",
+            "Ferry repairs are complete.",
+            "The ferry is no longer running late.",
+            "Ferry service has resumed after ending for the season.",
+        )
+        self.assert_modes("ferry", "The ferry terminal office is closed for the season.", disrupted=True)
+        self.assert_modes(
+            "ferry", "The ferry is not running today due to high winds.", "All ferry trips are cancelled.",
+            "Ferry service is suspended until further notice.", disrupted=True)
+
+    def test_running_winter_services_are_recognized(self):
+        self.assert_modes(
+            "windsled",
+            "The windsled has started.",
+            "Windsled service starts today.",
+            "The windsled is running until the ice road opens.",
+            "The windsled season has not ended.",
+            "The windsled will be running today.",
+            "Ferry service has ended for the season and the windsled is now running.",
+            "The windsled is running now that the ferry is closed for the season.",
+            "The ferry is not running. The windsled is running.",
+            "The windsled is running but not on Sundays.",
+            "The ferry line says the windsled is running.",
+        )
+        self.assert_modes(
+            "windsled", "The windsled is not running today due to wind.", "Windsled trips are cancelled this morning.",
+            "The ferry has ended for the season. The windsled is running with delays.", disrupted=True)
+        self.assert_modes(
+            "ice_road", "The ice road has opened.", "Ice road open", "The ice road is now open. The windsled is done.",
+            "The ferry and windsled are done for the season. The ice road is open.")
+        self.assert_modes("ice_road", "The ice road is open to cars but closed to trucks.", disrupted=True)
+
+    def test_separate_notices_are_read_together(self):
+        def mode(*texts):
+            return live.status(self.sched, [{"text": t} for t in texts], None, dt.date(2027, 1, 5))["mode"]
+
+        self.assertEqual(mode("Ferry service has ended for the season", "The windsled is running"), "windsled")
+        self.assertEqual(mode("The windsled is running", "Ferry service has ended for the season"), "windsled")
+        self.assertEqual(mode("Ferry service has ended for the season", "Windsled has not started yet"), "unknown")
+        self.assertEqual(mode("Ferry service has ended for the season", "The ferry has resumed"), "ferry")
+
     def test_override_wins_until_expiry(self):
         override = {"mode": "closed", "message": "Freeze-up", "until": "2027-01-21"}
         self.assertEqual(live.status(self.sched, [], override, dt.date(2027, 1, 21))["mode"], "closed")

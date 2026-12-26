@@ -2,7 +2,9 @@
 
 import datetime as dt
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set, Tuple
+
+from . import notices
 
 BOILERPLATE = [
     re.compile(r"no active alerts", re.I),
@@ -10,6 +12,7 @@ BOILERPLATE = [
 ]
 ALERTS_URL = "https://madferry.com/weather-alerts"
 TEXT_ALERTS = "Text MADFERRY to 715-200-9057 for schedule changes and cancellations."
+DISRUPTION = re.compile(r"cancel|suspend|delay|not running|no service|closed", re.I)
 WINDSLED_HOTLINE = "715-747-5400"
 
 
@@ -41,15 +44,33 @@ def status(schedule: Dict, items: List[Dict[str, str]], override: Optional[Dict]
             "source": "override",
         }
 
-    text = " ".join(i["text"] for i in items).lower()
-    disrupted = bool(re.search(r"cancel|suspend|delay|not running|no service|closed", text))
-    if "ice road" in text and re.search(r"ice road (is )?(now )?open", text):
-        mode, source = "ice_road", "advisory"
-    elif "windsled" in text and not re.search(r"windsled[^.]*(ended|done|finished|no longer)", text):
-        mode, source = "windsled", "advisory"
-    elif season_for(schedule, today):
-        mode, source = "ferry", "schedule"
-    else:
-        mode, source = "unknown", "schedule"
+    found = [c for i in items for c in notices.clauses(i["text"])]
+    mode, source = _mode(notices.summarize(found), season_for(schedule, today) is not None)
     message = items[0]["text"] if items else None
-    return {"mode": mode, "disrupted": disrupted, "message": message, "source": source}
+    return {"mode": mode, "disrupted": _disrupted(found, mode), "message": message, "source": source}
+
+
+def _mode(said: Dict[str, Set[str]], ferry_scheduled: bool) -> Tuple[str, str]:
+    ferry, windsled, ice_road = said["ferry"], said["windsled"], said["ice_road"]
+    if ice_road == {notices.ON}:
+        return "ice_road", "advisory"
+    # An interruption ("no windsled today due to wind") means it is otherwise in season.
+    if windsled and notices.OFF not in windsled and (notices.ON in windsled or notices.ON not in ferry):
+        return "windsled", "advisory"
+    # The last ferry season is published without an end date, so only a notice can end it. "Unknown"
+    # makes the app hide next departures and point to official sources; "closed" would claim that
+    # nothing crosses, which the end of the ferry season alone doesn't tell us.
+    if notices.OFF in ferry:
+        return "unknown", "advisory"
+    if ferry_scheduled:
+        return "ferry", "schedule"
+    return "unknown", "schedule"
+
+
+def _disrupted(found: List[notices.Clause], mode: str) -> bool:
+    """Whether a notice reports a problem, other than a service being out of season."""
+    def seasonal(clause: notices.Clause) -> bool:
+        replaced = mode in ("windsled", "ice_road") and clause.services == {"ferry"}
+        return clause.says == notices.OFF or (replaced and clause.says == notices.PAUSED)
+
+    return any(DISRUPTION.search(c.text) and not seasonal(c) for c in found)
