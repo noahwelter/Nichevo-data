@@ -14,7 +14,7 @@ GitHub only lets the repository's owner make this kind of key.
 
 1. Open [New fine-grained token](https://github.com/settings/personal-access-tokens/new).
 2. Name it `Nichevo iPhone texts` and choose an expiry date.
-3. Under **Repository access**, choose **Only select repositories**, then `Nichevo-data`.
+3. Under **Repository access**, choose **Only select repositories**, then `nichevo-data`.
 4. Under **Permissions > Repository permissions**, set **Actions** to **Read and write**.
    Add nothing else (GitHub adds read-only Metadata itself).
 5. Generate the token and send it privately to whoever has the iPhone. Never put it in

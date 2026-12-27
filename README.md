@@ -5,11 +5,11 @@ Island, Wisconsin. Verify travel information with the
 [official ferry website](https://madferry.com/).
 
 The public feed is hosted at
-[`noahwelter.github.io/Nichevo-data`](https://noahwelter.github.io/Nichevo-data/):
+[`noahwelter.github.io/nichevo-data`](https://noahwelter.github.io/nichevo-data/):
 
-- [`v1/schedule.json`](https://noahwelter.github.io/Nichevo-data/v1/schedule.json)
-- [`v1/live.json`](https://noahwelter.github.io/Nichevo-data/v1/live.json)
-- [`v1/alerts.json`](https://noahwelter.github.io/Nichevo-data/v1/alerts.json)
+- [`v1/schedule.json`](https://noahwelter.github.io/nichevo-data/v1/schedule.json)
+- [`v1/live.json`](https://noahwelter.github.io/nichevo-data/v1/live.json)
+- [`v1/alerts.json`](https://noahwelter.github.io/nichevo-data/v1/alerts.json)
 
 The coordinator fetches the official pages, validates extracted schedules and
 archives extraction records to retain seasons when source images disappear.

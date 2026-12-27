@@ -6,7 +6,7 @@ For the iPhone shortcut used in testing, which needs no Google account, see
 This is an opt-in Google Apps Script V8 program, separate from the daily Python
 scraper. Nothing is deployed, authorized, or enabled by merging it. The initial
 empty feed and `not_configured` health are intentional, not evidence of no alerts.
-Companion consumer: [noahwelter/Nichevo#17](https://github.com/noahwelter/Nichevo/issues/17).
+Companion consumer: [noahwelter/nichevo#17](https://github.com/noahwelter/nichevo/issues/17).
 
 **Rollout is blocked:** only a subscription confirmation has been observed.
 There is no verified ferry advisory, forwarding sender, subject, or body format.
@@ -182,7 +182,7 @@ explicit end is held rather than reusing that rule. A rule is not a date parser.
 ## Public contract: version 1
 
 All paths below are relative to the existing public feed root, whose current
-`v1` prefix is `https://noahwelter.github.io/Nichevo-data/v1/`.
+`v1` prefix is `https://noahwelter.github.io/nichevo-data/v1/`.
 Timestamps are UTC ISO-8601 with milliseconds. Feed `generated_at` starts as null
 before the first real content publication, not before the first empty poll.
 JSON strings are plain text; consumers

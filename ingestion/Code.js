@@ -135,7 +135,7 @@ function ferryPollLocked() {
       results.push({ ...result, gmailId: stub.id });
     }
     if (results.some(result => result.alert)) {
-      const github = ferryGitHub(token, "noahwelter/Nichevo-data");
+      const github = ferryGitHub(token, "noahwelter/nichevo-data");
       const base = github.head();
       const current = github.read("alerts.json", base.sha);
       const index = github.read("alerts/index.json", base.sha);
