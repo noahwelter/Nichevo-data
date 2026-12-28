@@ -107,6 +107,12 @@ Plans ("will start Monday"), conditions ("until the ice road opens") and negated
 says "Check official sources". A date in an alert is not tracked: the status changes when
 the alert's wording does, or with an override.
 
+### Holidays
+
+`data/holidays.json` lists days when the ferry runs different times, from the ferry line's
+[holiday page](https://madferry.com/holiday-schedule-update). The published schedule splits
+the season around each one, because the app uses the one season that covers a day.
+
 ### Manual status overrides
 
 Create `data/overrides.json` to override the automatic status, then run

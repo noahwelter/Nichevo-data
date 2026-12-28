@@ -93,7 +93,8 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
         problems.append(f"Windsled page failed: {exc}")
 
     # 3. Assemble + validate schedule
-    schedule = build.build_schedule(records, on_site, windsled_hash, page.get("modified"), today)
+    schedule = build.build_schedule(records, on_site, windsled_hash, page.get("modified"), today,
+                                    build.read_json(data / "holidays.json"))
     problems += validate.validate_schedule(schedule)
     warnings = validate.gap_warnings(schedule)
     for start, end in build.uncovered_ranges(schedule, today, 60):

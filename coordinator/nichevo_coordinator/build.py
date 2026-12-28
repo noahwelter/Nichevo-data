@@ -15,6 +15,7 @@ from . import CROSSING_MINUTES, SCHEMA_VERSION, TERMINALS, TIME_ZONE
 
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 RETENTION_DAYS = 370
+MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"]
 
 
 # ---------- extraction record store ----------
@@ -132,6 +133,68 @@ def merge_seasons(records: Dict[str, Dict], on_site: Dict[str, Dict], today: dt.
     return kept
 
 
+# ---------- holidays ----------
+
+def holiday_seasons(store: Optional[Dict]) -> List[Dict]:
+    """Seasons of one day from data/holidays.json, in date order."""
+    seasons = []
+    for h in sorted((store or {}).get("holidays", []), key=lambda h: h["date"]):
+        season = normalize_season({
+            "kind": "ferry",
+            "label": h["name"],
+            "startDate": h["date"],
+            "endDate": h["date"],
+            "departures": [{"from": t, "time": time, "days": [_d(h["date"]).isoweekday()]}
+                           for t in ("bayfield", "lapointe") for time in h[t]],
+        })
+        season["id"] = f"ferry-{h['date']}"
+        season["source"] = {"url": store["source"], "hash": None, "onSiteNow": True}
+        seasons.append(season)
+    return seasons
+
+
+def add_holidays(seasons: List[Dict], holidays: List[Dict]) -> List[Dict]:
+    """Put each holiday in place of its day, splitting the season around it.
+
+    The app takes the one season that covers a day, so a holiday can't simply overlap another season.
+    An open-ended season ends when the next one starts, so it has to start again after the holiday.
+    """
+    for holiday in holidays:
+        day = _d(holiday["startDate"])
+        out = [holiday]
+        for i, s in enumerate(seasons):
+            start, end = _span(s, seasons[i + 1] if i + 1 < len(seasons) else None)
+            if not start <= day <= end:
+                out.append(s)
+                continue
+            if start < day:
+                out.append(_piece(s, start, day - dt.timedelta(days=1)))
+            if day < end:
+                out.append(_piece(s, day + dt.timedelta(days=1), _d(s["endDate"]) if s["endDate"] else None))
+        seasons = sorted(out, key=lambda s: s["startDate"])
+    return seasons
+
+
+def _piece(season: Dict, start: dt.date, end: Optional[dt.date]) -> Dict:
+    """Part of a season, with a label such as "Nov 30 – Dec 31" that gives its own dates."""
+    first, dash, last = season["label"].partition(" – ")
+    if start.isoformat() != season["startDate"]:
+        first = _short_date(start)
+    if end is not None and end.isoformat() != season["endDate"]:
+        last = _short_date(end)
+    out = dict(season, startDate=start.isoformat(), endDate=end.isoformat() if end else None)
+    out["id"] = f"{season['kind']}-{out['startDate']}"
+    if dash:
+        out["label"] = first if start == end else f"{first} – {last}"
+    if end is not None:
+        out["endNote"] = None
+    return out
+
+
+def _short_date(day: dt.date) -> str:
+    return f"{MONTH_NAMES[day.month - 1]} {day.day}"
+
+
 def _with_source(season: Dict, rec: Dict, on_site: Dict[str, Dict]) -> Dict:
     out = dict(season)
     out["id"] = f"{season['kind']}-{season['startDate']}"
@@ -144,8 +207,10 @@ def _with_source(season: Dict, rec: Dict, on_site: Dict[str, Dict]) -> Dict:
 
 
 def build_schedule(records: Dict[str, Dict], on_site: Dict[str, Dict], windsled_hash: Optional[str],
-                   page_modified: Optional[str], today: dt.date) -> Dict:
-    seasons = merge_seasons(records, on_site, today)
+                   page_modified: Optional[str], today: dt.date, holidays: Optional[Dict] = None) -> Dict:
+    cutoff = (today - dt.timedelta(days=RETENTION_DAYS)).isoformat()
+    seasons = add_holidays(merge_seasons(records, on_site, today),
+                           [h for h in holiday_seasons(holidays) if h["endDate"] >= cutoff])
     windsled = [r for r in records.values() if r["season"]["kind"] == "windsled"]
     chosen = None
     if windsled_hash and windsled_hash in records:

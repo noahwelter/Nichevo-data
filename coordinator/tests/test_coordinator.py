@@ -167,6 +167,40 @@ class MergeTests(unittest.TestCase):
                          [(dt.date(2026, 11, 2), dt.date(2026, 11, 12))])
 
 
+class HolidayTests(unittest.TestCase):
+    today = dt.date(2026, 12, 28)
+    ice = {"ice": record("ice", ferry("2026-11-30", None, "Until heavy ice", "Nov 30 – heavy ice"))}
+    new_year = {"name": "New Year’s Day", "date": "2027-01-01", "bayfield": ["09:00", "15:00"], "lapointe": ["15:30"]}
+
+    def build(self, records, *holidays):
+        store = {"source": "https://x/holidays", "holidays": list(holidays)}
+        schedule = build.build_schedule(records, {h: {} for h in records}, None, None, self.today, store)
+        self.assertEqual(validate.validate_schedule(schedule), [])
+        return schedule
+
+    def test_holiday_replaces_one_day_of_an_open_ended_season(self):
+        schedule = self.build(self.ice, self.new_year)
+        self.assertEqual([(s["label"], s["startDate"], s["endDate"], s["endNote"]) for s in schedule["seasons"]], [
+            ("Nov 30 – Dec 31", "2026-11-30", "2026-12-31", None),
+            ("New Year’s Day", "2027-01-01", "2027-01-01", None),
+            ("Jan 2 – heavy ice", "2027-01-02", None, "Until heavy ice"),
+        ])
+        holiday = live.season_for(schedule, dt.date(2027, 1, 1))
+        self.assertEqual([(d["from"], d["time"], d["days"]) for d in holiday["departures"]],
+                         [("bayfield", "09:00", [5]), ("bayfield", "15:00", [5]), ("lapointe", "15:30", [5])])
+        self.assertEqual(build.uncovered_ranges(schedule, self.today, 60), [])
+
+    def test_holidays_at_the_edges_and_side_by_side_leave_no_empty_seasons(self):
+        records = {"a": record("a", ferry("2026-12-24", "2026-12-26", label="Dec 24 – Dec 26"))}
+        days = [dict(self.new_year, name=n, date=d) for n, d in
+                (("Eve", "2026-12-24"), ("Christmas", "2026-12-25"))]
+        self.assertEqual([(s["label"], s["startDate"], s["endDate"]) for s in self.build(records, *days)["seasons"]], [
+            ("Eve", "2026-12-24", "2026-12-24"),
+            ("Christmas", "2026-12-25", "2026-12-25"),
+            ("Dec 26", "2026-12-26", "2026-12-26"),
+        ])
+
+
 class LiveTests(unittest.TestCase):
     sched = {"seasons": [dict(ferry("2026-11-30", None, "Until heavy ice"), id="ice")]}
 
