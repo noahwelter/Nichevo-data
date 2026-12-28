@@ -1,11 +1,13 @@
 import datetime as dt
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from nichevo_coordinator import CROSSING_MINUTES, SCHEMA_VERSION, TIME_ZONE, TERMINALS
-from nichevo_coordinator import build, extract, fetch, live, validate
+from nichevo_coordinator import __main__ as cli
+from nichevo_coordinator import build, extract, fetch, holidays, live, validate
 
 FIX = Path(__file__).parent / "fixtures"
 EXPECTED = FIX / "expected"
@@ -199,6 +201,70 @@ class HolidayTests(unittest.TestCase):
             ("Christmas", "2026-12-25", "2026-12-25"),
             ("Dec 26", "2026-12-26", "2026-12-26"),
         ])
+
+
+class HolidayPageTests(unittest.TestCase):
+    today = dt.date(2026, 12, 28)
+    text = ("Christmas Day, Friday, December 25, 2026\nNew Year's Day, Friday, January 1, 2027\n"
+            "To Island: 9am, 10 am & 3:00 PM (last trip)\nTo Bayfield: 9:30am, 12 Noon & 3:30pm")
+    times = {"bayfield": ["09:00", "10:00", "15:00"], "lapointe": ["09:30", "12:00", "15:30"]}
+    found = {"holidays": [dict(times, name="Christmas Day", date="2026-12-25"),
+                          dict(times, name="New Year's Day", date="2027-01-01")]}
+
+    def update(self, store, found, text=None):
+        return holidays.update(store, found, text or self.text, "https://x/holidays", self.today)
+
+    def test_new_holidays_replace_upcoming_ones_and_keep_past_ones(self):
+        store = {"holidays": [dict(self.times, name="Thanksgiving Day", date="2026-11-26"),
+                              dict(self.times, name="Old", date="2027-01-01")]}
+        updated, problems, warnings = self.update(store, self.found)
+        self.assertEqual((problems, warnings), ([], []))
+        self.assertEqual([h["name"] for h in updated["holidays"]], ["Thanksgiving Day", "New Year’s Day"])
+
+    def test_times_that_are_not_on_the_page_stop_the_update(self):
+        wrong = {"holidays": [dict(self.found["holidays"][1], bayfield=["09:00", "10:15"])]}
+        updated, problems, _ = self.update({"holidays": []}, wrong)
+        self.assertEqual(problems, ["holidays: 10:15 isn’t on the page"])
+
+    def test_skipped_times_and_dropped_holidays_are_pointed_out(self):
+        fewer = {"holidays": [dict(self.found["holidays"][0], bayfield=["09:00", "10:00"])]}
+        store = {"holidays": [dict(self.times, name="New Year’s Day", date="2027-01-01")]}
+        _, problems, warnings = self.update(store, fewer)
+        self.assertEqual(problems, [])
+        self.assertEqual(warnings, ["The holiday page mentions 15:00, which no holiday uses",
+                                    "New Year’s Day (2027-01-01) is no longer on the holiday page"])
+
+    def test_unreadable_or_implausible_answers_stop_the_update(self):
+        for bad in ({}, {"holidays": [{"name": "X"}]}, {"holidays": [dict(self.times, name="X", date="soon")]},
+                    {"holidays": [dict(self.times, name="X", date="2031-01-01")]},
+                    {"holidays": [self.found["holidays"][1]] * 2}):
+            with self.subTest(bad=bad):
+                store = {"holidays": []}
+                updated, problems, _ = self.update(store, bad)
+                self.assertTrue(problems)
+                self.assertIs(updated, store)
+
+    def test_daily_run_reads_the_page_once_and_splits_the_season(self):
+        ice = record("ice", ferry("2026-11-30", None, "Until heavy ice", "Nov 30 – heavy ice"))
+        ice["sourceHash"] = fetch.sha256(b"image")
+        page = {"title": {"rendered": "Schedule"}, "link": "https://x/holidays",
+                "content": {"rendered": '<img src="https://x/wp-content/uploads/ice.jpg">'}}
+        holiday_page = dict(page, content={"rendered": f"<p>{self.text}</p>"})
+        now = dt.datetime(2026, 12, 28, 4, tzinfo=dt.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(cli, "now_local", return_value=now), patch("builtins.print"), \
+                patch.object(fetch, "get_page", return_value=page), \
+                patch.object(fetch, "find_page", return_value=holiday_page), \
+                patch.object(fetch, "fetch_image", return_value=b"image"), \
+                patch.object(extract, "extract_windsled_text", return_value=dict(ferry("2026-01-01", None), kind="windsled")), \
+                patch.object(extract, "extract_holiday_text", return_value=self.found) as read:
+            data = Path(tmp)
+            build.save_record(data / "extractions", ice)
+            for _ in range(2):
+                self.assertEqual(cli.run(data, data / "out", True), 0)
+            self.assertEqual(read.call_count, 1)
+            labels = [s["label"] for s in build.read_json(data / "v1" / "schedule.json")["seasons"]]
+        self.assertEqual(labels[:3], ["Nov 30 – Dec 31", "New Year’s Day", "Jan 2 – heavy ice"])
 
 
 class LiveTests(unittest.TestCase):

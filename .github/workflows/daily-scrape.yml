@@ -51,10 +51,17 @@ jobs:
 
       - name: Publish live status and advisories
         id: live
+        env:
+          EXIT_CODE: ${{ steps.run.outputs.exit_code }}
+          SCHEDULE_CHANGED: ${{ steps.run.outputs.schedule_changed }}
         run: |
           git config user.name "nichevo-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/v1/live.json
+          # Remembers that the holiday page was read. Changed times go to the review PR instead.
+          if [ "$EXIT_CODE" = "0" ] && [ "$SCHEDULE_CHANGED" = "false" ]; then
+            git add data/holidays.json
+          fi
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -72,6 +79,7 @@ jobs:
           add-paths: |
             data/v1/schedule.json
             data/extractions/*.json
+            data/holidays.json
           commit-message: Update ferry schedule from madferry.com
           title: "Ferry schedule changed — please review"
           body-path: out/report.md

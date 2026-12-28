@@ -21,6 +21,12 @@ def get_page(page_id: int) -> Dict:
     return json.loads(http_get(f"{SITE}/wp-json/wp/v2/pages/{page_id}"))
 
 
+def find_page(slug: str) -> Optional[Dict]:
+    """The page with this address, or None when the site has no such page."""
+    pages = json.loads(http_get(f"{SITE}/wp-json/wp/v2/pages?slug={slug}"))
+    return pages[0] if pages else None
+
+
 def _canonical_image_url(url: str) -> str:
     """Turn a Jetpack CDN URL (i0.wp.com/madferry.com/...) into the original upload URL."""
     url = html.unescape(url)

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from zoneinfo import ZoneInfo
 
-from . import ALERTS_PAGE_ID, SCHEDULE_PAGE_ID, SCHEMA_VERSION, TIME_ZONE, WINDSLED_PAGE_ID
-from . import build, extract, fetch, live, titles, validate
+from . import ALERTS_PAGE_ID, HOLIDAY_PAGE_SLUG, SCHEDULE_PAGE_ID, SCHEMA_VERSION, TIME_ZONE, WINDSLED_PAGE_ID
+from . import build, extract, fetch, holidays, live, titles, validate
 
 
 def now_local() -> dt.datetime:
@@ -35,7 +35,7 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
     today = now.date()
     store = data / "extractions"
     records = build.load_records(store)
-    problems, new_seasons, report = [], [], []
+    problems, warnings, new_seasons, report = [], [], [], []
 
     # 1. Ferry schedule images
     page = fetch.get_page(SCHEDULE_PAGE_ID)
@@ -92,11 +92,36 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
     except Exception as exc:  # noqa: BLE001
         problems.append(f"Windsled page failed: {exc}")
 
-    # 3. Assemble + validate schedule
+    # 3. Holiday times (text page). Read again only when the page's words change.
+    holiday_path = data / "holidays.json"
+    holiday_store = build.read_json(holiday_path) or {}
+    try:
+        hpage = fetch.find_page(HOLIDAY_PAGE_SLUG)
+        if hpage is None:
+            if any(h["date"] >= today.isoformat() for h in holiday_store.get("holidays", [])):
+                warnings.append("The holiday page is gone, but a saved holiday is still to come")
+        else:
+            htext = fetch.html_to_text(hpage["content"]["rendered"])
+            holiday_hash = fetch.sha256(htext.encode())
+            if holiday_hash != holiday_store.get("pageHash"):
+                if use_llm:
+                    found = extract.extract_holiday_text(htext, today)
+                    updated, errs, notes = holidays.update(holiday_store, found, htext, hpage["link"], today)
+                    problems += errs
+                    warnings += notes
+                    if not errs:
+                        holiday_store = dict(updated, pageHash=holiday_hash)
+                        build.write_json(holiday_path, holiday_store)
+                else:
+                    problems.append(f"The holiday page changed: {hpage['link']}")
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f"Holiday page failed: {exc}")
+
+    # 4. Assemble + validate schedule
     schedule = build.build_schedule(records, on_site, windsled_hash, page.get("modified"), today,
-                                    build.read_json(data / "holidays.json"))
+                                    holiday_store)
     problems += validate.validate_schedule(schedule)
-    warnings = validate.gap_warnings(schedule)
+    warnings += validate.gap_warnings(schedule)
     for start, end in build.uncovered_ranges(schedule, today, 60):
         warnings.append(f"No ferry schedule published for {start} → {end}")
 
@@ -108,7 +133,7 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
         build.write_json(schedule_path, schedule)
     published = schedule if (changed or current is None) else current
 
-    # 4. Live: advisories + status (low risk, published without review)
+    # 5. Live: advisories + status (low risk, published without review)
     try:
         apage = fetch.get_page(ALERTS_PAGE_ID)
         items = live.advisories(fetch.paragraphs(apage["content"]["rendered"]))
@@ -128,7 +153,7 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
     except Exception as exc:  # noqa: BLE001
         problems.append(f"Advisories failed: {exc}")
 
-    # 5. Report
+    # 6. Report
     report.append("# Ferry schedule update\n")
     if problems:
         report.append("## ❌ Problems (schedule NOT published)\n")
