@@ -113,6 +113,11 @@ the alert's wording does, or with an override.
 [holiday page](https://madferry.com/holiday-schedule-update). The published schedule splits
 the season around each one, because the app uses the one season that covers a day.
 
+The daily job reads that page and, when its words change, asks the AI service for the times.
+A time that isn't on the page stops the update and opens an issue. New or changed holidays
+go into the same review pull request as other schedule changes, so **they reach the app only
+once that is merged**. Holidays that are over stay in the file, because the app shows past days.
+
 ### Manual status overrides
 
 Create `data/overrides.json` to override the automatic status, then run

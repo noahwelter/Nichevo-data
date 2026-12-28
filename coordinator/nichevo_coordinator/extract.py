@@ -54,6 +54,22 @@ WINDSLED_PROMPT = """You transcribe the Madeline Island windsled & van winter sc
 
 """ + FORMAT
 
+HOLIDAY_PROMPT = """You transcribe the Madeline Island Ferry Line's holiday timetable into JSON with perfect accuracy.
+- "To Island" departs Bayfield. "To Bayfield" departs La Pointe (Madeline Island).
+- Give every day that has its own times as a separate holiday, also when several share one timetable.
+- Leave out days without listed times. Do not invent times or dates.
+- "Noon" is 12:00.
+
+Return ONLY a JSON object with this exact shape:
+{
+  "holidays": [
+    {"name": "Christmas Day",
+     "date": "YYYY-MM-DD",
+     "bayfield": ["HH:MM"],                  // 24-hour local times from Bayfield
+     "lapointe": ["HH:MM"]}                  // 24-hour local times from La Pointe
+  ]
+}"""
+
 
 def _config():
     base = os.environ.get("LLM_BASE_URL") or "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -110,3 +126,8 @@ def extract_ferry_image(image: bytes, title: str, page_title: str, today: dt.dat
 
 def extract_windsled_text(text: str) -> Dict:
     return _chat([{"role": "system", "content": WINDSLED_PROMPT}, {"role": "user", "content": text}])
+
+
+def extract_holiday_text(text: str, today: dt.date) -> Dict:
+    context = f"Today is {today.isoformat()}. If a date has no year, use the year that puts it closest to today."
+    return _chat([{"role": "system", "content": HOLIDAY_PROMPT}, {"role": "user", "content": f"{context}\n\n{text}"}])

@@ -7,6 +7,7 @@ USER_AGENT = "NichevoScheduleBot/1.0 (+https://github.com/noahwelter/nichevo-dat
 SCHEDULE_PAGE_ID = 2909
 WINDSLED_PAGE_ID = 4987
 ALERTS_PAGE_ID = 570
+HOLIDAY_PAGE_SLUG = "holiday-schedule-update"
 SITE = "https://madferry.com"
 
 TERMINALS = [
