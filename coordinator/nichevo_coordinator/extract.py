@@ -9,9 +9,14 @@ import datetime as dt
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from typing import Dict
+
+# The AI service is sometimes too busy to answer. Without another try, the daily job would lose a whole day.
+BUSY = {429, 500, 502, 503, 504}
+RETRY_WAITS = (30, 90, 240)
 
 FORMAT = """Return ONLY a JSON object with this exact shape:
 {
@@ -102,6 +107,18 @@ def _chat(messages, timeout: float = 180, **options) -> Dict:
     return json.loads(content)
 
 
+def _chat_patiently(messages) -> Dict:
+    """_chat, tried again when the service is busy. Any other error is raised at once."""
+    for wait in RETRY_WAITS:
+        try:
+            return _chat(messages)
+        except RuntimeError as exc:
+            if getattr(exc.__cause__, "code", None) not in BUSY:
+                raise
+        time.sleep(wait)
+    return _chat(messages)
+
+
 def extract_ferry_image(image: bytes, title: str, page_title: str, today: dt.date) -> Dict:
     context = (
         f"Context: page title {page_title!r}; image title {title!r}; today is {today.isoformat()}. "
@@ -110,7 +127,7 @@ def extract_ferry_image(image: bytes, title: str, page_title: str, today: dt.dat
         "If a range crosses New Year, the end date is in the following year."
     )
     data_url = "data:image/jpeg;base64," + base64.b64encode(image).decode()
-    return _chat(
+    return _chat_patiently(
         [
             {"role": "system", "content": FERRY_PROMPT},
             {
@@ -125,9 +142,9 @@ def extract_ferry_image(image: bytes, title: str, page_title: str, today: dt.dat
 
 
 def extract_windsled_text(text: str) -> Dict:
-    return _chat([{"role": "system", "content": WINDSLED_PROMPT}, {"role": "user", "content": text}])
+    return _chat_patiently([{"role": "system", "content": WINDSLED_PROMPT}, {"role": "user", "content": text}])
 
 
 def extract_holiday_text(text: str, today: dt.date) -> Dict:
     context = f"Today is {today.isoformat()}. If a date has no year, use the year that puts it closest to today."
-    return _chat([{"role": "system", "content": HOLIDAY_PROMPT}, {"role": "user", "content": f"{context}\n\n{text}"}])
+    return _chat_patiently([{"role": "system", "content": HOLIDAY_PROMPT}, {"role": "user", "content": f"{context}\n\n{text}"}])
