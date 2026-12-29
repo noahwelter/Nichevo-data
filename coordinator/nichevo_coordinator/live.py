@@ -14,6 +14,7 @@ ALERTS_URL = "https://madferry.com/weather-alerts"
 TEXT_ALERTS = "Text MADFERRY to 715-200-9057 for schedule changes and cancellations."
 DISRUPTION = re.compile(r"cancel|suspend|delay|not running|no service|closed", re.I)
 WINDSLED_HOTLINE = "715-747-5400"
+HISTORY_DAYS = 370  # The app shows a year of past days.
 
 
 def advisories(paragraphs: List[str]) -> List[Dict[str, str]]:
@@ -74,3 +75,21 @@ def _disrupted(found: List[notices.Clause], mode: str) -> bool:
         return clause.says == notices.OFF or (replaced and clause.says == notices.PAUSED)
 
     return any(DISRUPTION.search(c.text) and not seasonal(c) for c in found)
+
+
+def history(previous: Optional[Dict], mode: str, today: dt.date) -> List[Dict[str, str]]:
+    """Which mode applied from which day on, oldest first. Each one lasts until the next one starts.
+
+    A mode starts on the day a check first finds it. Days without a check keep the mode before them.
+    The latest check of a day decides that day.
+    """
+    previous = previous or {}
+    periods = previous.get("history")
+    if not periods and previous.get("status"):  # Published before there was a history.
+        periods = [{"mode": previous["status"]["mode"], "startDate": previous["generatedAt"][:10]}]
+    periods = [p for p in periods or [] if p["startDate"] < today.isoformat()]
+    if not periods or periods[-1]["mode"] != mode:
+        periods.append({"mode": mode, "startDate": today.isoformat()})
+    cutoff = (today - dt.timedelta(days=HISTORY_DAYS)).isoformat()
+    ended = sum(1 for following in periods[1:] if following["startDate"] <= cutoff)
+    return periods[ended:]
