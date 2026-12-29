@@ -138,17 +138,24 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
         apage = fetch.get_page(ALERTS_PAGE_ID)
         items = live.advisories(fetch.paragraphs(apage["content"]["rendered"]))
         override = build.read_json(data / "overrides.json")
+        live_path = data / "v1" / "live.json"
+        previous = build.read_json(live_path) or {}
+        errs = validate.validate_history(previous.get("history", []))
+        if errs:
+            problems += [f"live.json: {e}. The history starts over; the old one is in git." for e in errs]
+            previous.pop("history")
+        status = live.status(published, items, override, today)
         live_doc = {
             "schemaVersion": SCHEMA_VERSION,
             "generatedAt": now.isoformat(timespec="seconds"),
-            "status": live.status(published, items, override, today),
+            "status": status,
+            "history": live.history(previous, status["mode"], today),
             "advisories": items,
             "alertsUrl": live.ALERTS_URL,
             "textAlerts": live.TEXT_ALERTS,
             "windsledHotline": live.WINDSLED_HOTLINE,
         }
-        live_path = data / "v1" / "live.json"
-        live_doc["advisories"] = titles.label_advisories(items, build.read_json(live_path), use_llm)
+        live_doc["advisories"] = titles.label_advisories(items, previous, use_llm)
         build.write_json(live_path, live_doc)
     except Exception as exc:  # noqa: BLE001
         problems.append(f"Advisories failed: {exc}")
@@ -192,6 +199,8 @@ def check(data: Path) -> int:
     errors = validate.validate_schedule(schedule)
     for rec in build.load_records(data / "extractions").values():
         errors += [f"extraction {rec['sourceHash'][:12]}: {e}" for e in validate.validate_season(rec["season"])]
+    live_doc = build.read_json(data / "v1" / "live.json") or {}
+    errors += [f"live.json: {e}" for e in validate.validate_history(live_doc.get("history", []))]
     print("\n".join(errors) or "schedule OK")
     return 1 if errors else 0
 

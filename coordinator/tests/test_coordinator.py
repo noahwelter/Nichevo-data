@@ -264,7 +264,9 @@ class HolidayPageTests(unittest.TestCase):
                 self.assertEqual(cli.run(data, data / "out", True), 0)
             self.assertEqual(read.call_count, 1)
             labels = [s["label"] for s in build.read_json(data / "v1" / "schedule.json")["seasons"]]
+            history = build.read_json(data / "v1" / "live.json")["history"]
         self.assertEqual(labels[:3], ["Nov 30 – Dec 31", "New Year’s Day", "Jan 2 – heavy ice"])
+        self.assertEqual(history, [{"mode": "ferry", "startDate": "2026-12-28"}])
 
 
 class LiveTests(unittest.TestCase):
@@ -389,6 +391,47 @@ class LiveTests(unittest.TestCase):
         override = {"mode": "closed", "message": "Freeze-up", "until": "2027-01-21"}
         self.assertEqual(live.status(self.sched, [], override, dt.date(2027, 1, 21))["mode"], "closed")
         self.assertEqual(live.status(self.sched, [], override, dt.date(2027, 1, 22))["mode"], "ferry")
+
+
+class HistoryTests(unittest.TestCase):
+    def after(self, *checks, start=None):
+        """The history after checks on (date, mode), as (mode, start date) pairs."""
+        doc = start
+        for day, mode in checks:
+            doc = {"history": live.history(doc, mode, dt.date.fromisoformat(day))}
+            self.assertEqual(validate.validate_history(doc["history"]), [])
+        return [(p["mode"], p["startDate"]) for p in doc["history"]]
+
+    def test_services_can_take_turns(self):
+        self.assertEqual(
+            self.after(("2027-01-05", "ferry"), ("2027-01-06", "windsled"), ("2027-01-07", "windsled"),
+                       ("2027-01-10", "ice_road"), ("2027-01-11", "windsled"), ("2027-01-12", "ferry")),
+            [("ferry", "2027-01-05"), ("windsled", "2027-01-06"), ("ice_road", "2027-01-10"),
+             ("windsled", "2027-01-11"), ("ferry", "2027-01-12")])
+
+    def test_the_latest_check_decides_the_day(self):
+        self.assertEqual(self.after(("2027-01-05", "ferry"), ("2027-01-06", "closed"), ("2027-01-06", "ice_road")),
+                         [("ferry", "2027-01-05"), ("ice_road", "2027-01-06")])
+        self.assertEqual(self.after(("2027-01-05", "ferry"), ("2027-01-06", "closed"), ("2027-01-06", "ferry"),
+                                    ("2027-01-07", "ferry")), [("ferry", "2027-01-05")])
+
+    def test_a_file_without_a_history_starts_one(self):
+        old = {"generatedAt": "2026-12-29T04:21:11-06:00", "status": {"mode": "ferry"}}
+        self.assertEqual(self.after(("2026-12-31", "ice_road"), start=old),
+                         [("ferry", "2026-12-29"), ("ice_road", "2026-12-31")])
+        self.assertEqual(self.after(("2026-12-31", "ice_road")), [("ice_road", "2026-12-31")])
+
+    def test_only_periods_over_for_a_year_are_dropped(self):
+        checks = ("2026-01-05", "windsled"), ("2026-01-20", "ice_road"), ("2026-04-01", "ferry")
+        self.assertEqual(self.after(*checks, ("2027-02-01", "ferry")), [("ice_road", "2026-01-20"), ("ferry", "2026-04-01")])
+        self.assertEqual(self.after(*checks, ("2028-02-01", "ferry")), [("ferry", "2026-04-01")])
+
+    def test_mistakes_made_by_hand_are_found(self):
+        for bad in ({}, ["ferry"], [{"mode": "ferry"}], [{"mode": "sled", "startDate": "2027-01-05"}],
+                    [{"mode": "ferry", "startDate": "2027-1-5"}],
+                    [{"mode": "ferry", "startDate": "2027-01-05"}, {"mode": "windsled", "startDate": "2027-01-05"}]):
+            with self.subTest(bad=bad):
+                self.assertTrue(validate.validate_history(bad))
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from . import SCHEMA_VERSION
 
 KINDS = {"ferry", "windsled"}
+MODES = {"ferry", "windsled", "ice_road", "closed", "unknown"}
 TERMINAL_IDS = {"bayfield", "lapointe"}
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -219,3 +220,21 @@ def gap_warnings(schedule: Dict) -> List[str]:
             if gap > 1:
                 warnings.append(f"{gap - 1} day gap between {prev['id']} and {nxt['id']}")
     return warnings
+
+
+def validate_history(periods) -> List[str]:
+    """Problems in live.json's history. The app can't read the whole file if a date in it is wrong."""
+    if not isinstance(periods, list) or any(not isinstance(p, dict) for p in periods):
+        return ["history must be a list of objects"]
+    errors: List[str] = []
+    starts = []
+    for i, period in enumerate(periods):
+        if not isinstance(period.get("mode"), str) or period["mode"] not in MODES:
+            errors.append(f"history[{i}]: mode must be one of {sorted(MODES)}, got {period.get('mode')!r}")
+        if period.get("startDate") is None:
+            errors.append(f"history[{i}]: startDate is required")
+        else:
+            starts.append(_date(period["startDate"], f"history[{i}]: startDate", errors))
+    if not errors and any(a >= b for a, b in zip(starts, starts[1:])):
+        errors.append("history must be in date order, with one mode a day")
+    return errors

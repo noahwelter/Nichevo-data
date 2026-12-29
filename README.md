@@ -107,6 +107,23 @@ Plans ("will start Monday"), conditions ("until the ice road opens") and negated
 says "Check official sources". A date in an alert is not tracked: the status changes when
 the alert's wording does, or with an override.
 
+### Status history
+
+`history` in `v1/live.json` says which status applied from which day, so that the app can show
+past days as they were. Each status lasts until the next one starts:
+
+```json
+"history": [
+  { "mode": "ferry", "startDate": "2026-12-29" },
+  { "mode": "windsled", "startDate": "2027-01-10" }
+]
+```
+
+A status starts on the day the daily job first finds it. The job runs early in the morning, so
+that is usually the day after the ferry line posts the news. To correct a day, edit its
+`startDate` in `data/v1/live.json`; the job keeps the change. Days before the first entry have
+no known status, and a year of history is kept.
+
 ### Holidays
 
 `data/holidays.json` lists days when the ferry runs different times, from the ferry line's
