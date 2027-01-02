@@ -158,9 +158,10 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(seasons[0]["endDate"], "2027-03-31")
         self.assertIsNone(seasons[0]["endNote"])
 
-    def test_seasons_older_than_retention_are_pruned(self):
-        records = {"old": record("old", ferry("2025-05-01", "2025-06-01"))}
-        self.assertEqual(build.merge_seasons(records, {}, self.today), [])
+    def test_seasons_of_past_years_are_kept(self):
+        records = {"old": record("old", ferry("2016-05-01", "2016-06-01")), "cur": record("cur", ferry("2026-09-08", "2026-11-01"))}
+        seasons = build.merge_seasons(records, {"cur": {}}, self.today)
+        self.assertEqual([s["startDate"] for s in seasons], ["2016-05-01", "2026-09-08"])
 
     def test_uncovered_ranges_report_missing_future_schedule(self):
         records = {"cur": record("cur", ferry("2026-09-08", "2026-11-01"))}
