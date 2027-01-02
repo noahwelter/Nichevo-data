@@ -27,13 +27,15 @@ class CheckTests(unittest.TestCase):
     def test_every_type_uses_the_same_format(self):
         self.titles([
             ("The 3:00 PM trip from Bayfield is cancelled due to high winds.", "cancellation",
-             "3:00 PM from Bayfield", "Cancelled: 3:00 PM from Bayfield"),
+             "3:00 PM from Bayfield", "Canceled: 3:00 PM from Bayfield"),
+            ("The 3:00 PM trip from Bayfield is canceled due to high winds.", "cancellation",
+             "3:00 PM trip from Bayfield is canceled", "Canceled: 3:00 PM trip from Bayfield"),
             ("The 3:00 PM trip from Bayfield is cancelled due to high winds.", "cancellation",
-             "3 p.m. trip from Bayfield is cancelled", "Cancelled: 3 p.m. trip from Bayfield"),
+             "3 p.m. trip from Bayfield is cancelled", "Canceled: 3 p.m. trip from Bayfield"),
             ("All ferry service is suspended until further notice because of ice.", "cancellation",
-             "all ferry service until further notice", "Cancelled: All ferry service until further notice"),
+             "all ferry service until further notice", "Canceled: All ferry service until further notice"),
             ("There will be no trips after 5:00 PM today.", "cancellation", "no trips after 5:00 PM today",
-             "Cancelled: Trips after 5:00 PM today"),
+             "Canceled: Trips after 5:00 PM today"),
             ("The 5:30 PM from La Pointe is delayed.", "delay", "5:30 PM from La Pointe",
              "Delayed: 5:30 PM from La Pointe"),
             ("Ferries are running about 30 minutes late this morning.", "delay", "About 30 minutes this morning",
@@ -69,17 +71,17 @@ class CheckTests(unittest.TestCase):
         both = "The 3:00 PM trip is cancelled. The 5:30 PM trip is also cancelled."
         one_runs = "The 3:00 PM trip is cancelled but the 4:30 PM trip will run."
         self.titles([
-            (both, "cancellation", "3:00 PM", "Cancelled: See details"),
-            (one_runs, "cancellation", "4:30 PM", "Cancelled: See details"),
-            (one_runs, "cancellation", "3:00 PM and 4:30 PM", "Cancelled: See details"),
-            ("The 3:00 PM and 5:30 PM trips are cancelled.", "cancellation", "3:00 PM", "Cancelled: See details"),
+            (both, "cancellation", "3:00 PM", "Canceled: See details"),
+            (one_runs, "cancellation", "4:30 PM", "Canceled: See details"),
+            (one_runs, "cancellation", "3:00 PM and 4:30 PM", "Canceled: See details"),
+            ("The 3:00 PM and 5:30 PM trips are cancelled.", "cancellation", "3:00 PM", "Canceled: See details"),
             ("The 3:00 PM and 5:30 PM trips are cancelled.", "cancellation", "3:00 PM and 5:30 PM",
-             "Cancelled: 3:00 PM and 5:30 PM"),
-            ("The 3:00 PM trip Friday is cancelled.", "cancellation", "3:00 PM", "Cancelled: See details"),
-            ("The 3:00 PM trip from Bayfield is cancelled.", "cancellation", "3:00 PM", "Cancelled: See details"),
-            ("Service is suspended until 3:00 PM.", "cancellation", "Service 3:00 PM", "Cancelled: See details"),
-            ("Trips are cancelled.", "cancellation", "", "Cancelled: See details"),
-            ("Trips are cancelled.", "cancellation", None, "Cancelled: See details"),
+             "Canceled: 3:00 PM and 5:30 PM"),
+            ("The 3:00 PM trip Friday is cancelled.", "cancellation", "3:00 PM", "Canceled: See details"),
+            ("The 3:00 PM trip from Bayfield is cancelled.", "cancellation", "3:00 PM", "Canceled: See details"),
+            ("Service is suspended until 3:00 PM.", "cancellation", "Service 3:00 PM", "Canceled: See details"),
+            ("Trips are cancelled.", "cancellation", "", "Canceled: See details"),
+            ("Trips are cancelled.", "cancellation", None, "Canceled: See details"),
         ])
 
     def test_invented_or_mixed_up_details_are_never_shown(self):
@@ -90,7 +92,7 @@ class CheckTests(unittest.TestCase):
             (SAMPLE, "schedule_change", "Limited trips Monday (11/30)", see),
             (SAMPLE, "general", "Free rides", None),
             ("The 3:00 PM and 4:30 AM trips are cancelled.", "cancellation", "3:00 AM and 4:30 PM",
-             "Cancelled: See details"),
+             "Canceled: See details"),
             (SAMPLE, "schedule_change", "Go to madferry.com/ferry-schedule", see),
             ("Call 715-747-2051 <b>now</b>", "general", "Call 715-747-2051", None),
             ("Call 715-747-2051 <b>now</b>", "general", "<b>now</b>", None),

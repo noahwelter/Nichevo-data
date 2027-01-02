@@ -24,11 +24,11 @@ empty feed does not mean there are no ferry alerts. An alternative
 ## Alert titles
 
 Ferry texts and website alerts get a type and a title in one format, such as
-"Cancelled: 3:00 PM from Bayfield". Code picks the first part from the type:
+"Canceled: 3:00 PM from Bayfield". Code picks the first part from the type:
 
 | Type | First part |
 | --- | --- |
-| `cancellation` | Cancelled |
+| `cancellation` | Canceled |
 | `delay` | Delayed |
 | `schedule_change` | Schedule change |
 | `service_disruption` | Service alert |
@@ -36,7 +36,7 @@ Ferry texts and website alerts get a type and a title in one format, such as
 
 An AI service suggests the type and the detail. The ferry line's own words are always
 published unchanged. The detail may only use words from one sentence and must keep its
-times, dates and places. "Cancelled" and "Delayed" need a sentence that plainly says so,
+times, dates and places. "Canceled" and "Delayed" need a sentence that plainly says so,
 never "not", "may" or "resumed". If the detail is missing or could mislead, it becomes
 "See details". If the AI is unsure, slow or unavailable, texts get the title "Ferry line
 text" and website alerts get none. The type never changes the ferry
