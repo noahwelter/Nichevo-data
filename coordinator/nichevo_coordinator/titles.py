@@ -2,7 +2,7 @@
 
 Every title reads "First part: detail". Code picks the first part from the type; the AI only
 suggests the type and the detail. Both the message and the answer are untrusted: a detail is used
-only if its words come from one sentence of the message, and "Cancelled" or "Delayed" only if that
+only if its words come from one sentence of the message, and "Canceled" or "Delayed" only if that
 sentence plainly says so. Otherwise the title says "See details", or there is no AI title.
 
 CLI: python -m nichevo_coordinator.titles < message   (prints JSON; never prints the message)
@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from . import extract
 
 FIRST_PART = {
-    "cancellation": "Cancelled",
+    "cancellation": "Canceled",
     "delay": "Delayed",
     "schedule_change": "Schedule change",
     "service_disruption": "Service alert",
@@ -43,7 +43,7 @@ type: exactly one of
 - "schedule_change": different, limited, added or holiday trips, or a new schedule
 - "service_disruption": another problem that affects travel
 - "general": anything else, including service returning to normal, or trips NOT being cancelled
-detail: at most 40 characters, no final period. The app shows it after the type, such as "Cancelled: detail".
+detail: at most 40 characters, no final period. The app shows it after the type, such as "Canceled: detail".
 - Say what is affected, using words copied from ONE sentence of the message.
   If several sentences matter, use the first. Never combine two sentences.
 - For a cancellation or delay, give the trip, time and place, and don't repeat the word cancelled or delayed.

@@ -9,7 +9,7 @@ const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", {
   privateKeyEncoding: { type: "sec1", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" }
 });
 const settings = { environment: "production", keyID: "key", privateKey, now };
-const text = (id, fields) => ({ id, category: "cancellation", title: "Cancelled: 3:00 PM from Bayfield", text: "3 PM is cancelled.",
+const text = (id, fields) => ({ id, category: "cancellation", title: "Canceled: 3:00 PM from Bayfield", text: "3 PM is cancelled.",
   received_at: "2026-12-26T17:59:00.000Z", ends_at: null, ...fields });
 const reply = (records, status = 200) => async () => ({ ok: status === 200, status, json: async () => ({ records }) });
 
@@ -21,7 +21,7 @@ test("new texts and website alerts are sent; old and ended texts are not", () =>
   const live = { advisories: [{ text: "Dock work." }, { text: "Dock work." }, { text: "Ice.", title: "Delayed: See details" }] };
   const alerts = currentAlerts(texts, live, now);
   assert.deepEqual(alerts.map(a => a.title),
-    ["Cancelled: 3:00 PM from Bayfield", "Cancelled: 3:00 PM from Bayfield", "Ferry line alert", "Delayed: See details"]);
+    ["Canceled: 3:00 PM from Bayfield", "Canceled: 3:00 PM from Bayfield", "Ferry line alert", "Delayed: See details"]);
   assert.deepEqual(alerts.slice(0, 2).map(a => a.id), ["text-new", "text-later"]);
   assert.deepEqual(alerts.map(a => a.kind), ["disruption", "disruption", "unclear", "unclear"]);
   assert.deepEqual(currentAlerts(texts, live, now), alerts);
