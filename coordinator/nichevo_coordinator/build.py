@@ -14,7 +14,6 @@ from typing import Dict, List, Optional, Tuple
 from . import CROSSING_MINUTES, SCHEMA_VERSION, TERMINALS, TIME_ZONE
 
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-RETENTION_DAYS = 370
 MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"]
 
 
@@ -123,14 +122,9 @@ def merge_seasons(records: Dict[str, Dict], on_site: Dict[str, Dict], today: dt.
         t_end = _d(trimmed["endDate"]) if trimmed["endDate"] else dt.date.max
         blockers.append((_d(trimmed["startDate"]), t_end))
 
-    cutoff = today - dt.timedelta(days=RETENTION_DAYS)
+    # Ended seasons stay for good, so that people can look back at the times of past years.
     accepted.sort(key=lambda s: s["startDate"])
-    kept = []
-    for i, s in enumerate(accepted):
-        nxt = accepted[i + 1] if i + 1 < len(accepted) else None
-        if _span(s, nxt)[1] >= cutoff:
-            kept.append(s)
-    return kept
+    return accepted
 
 
 # ---------- holidays ----------
@@ -208,9 +202,7 @@ def _with_source(season: Dict, rec: Dict, on_site: Dict[str, Dict]) -> Dict:
 
 def build_schedule(records: Dict[str, Dict], on_site: Dict[str, Dict], windsled_hash: Optional[str],
                    page_modified: Optional[str], today: dt.date, holidays: Optional[Dict] = None) -> Dict:
-    cutoff = (today - dt.timedelta(days=RETENTION_DAYS)).isoformat()
-    seasons = add_holidays(merge_seasons(records, on_site, today),
-                           [h for h in holiday_seasons(holidays) if h["endDate"] >= cutoff])
+    seasons = add_holidays(merge_seasons(records, on_site, today), holiday_seasons(holidays))
     windsled = [r for r in records.values() if r["season"]["kind"] == "windsled"]
     chosen = None
     if windsled_hash and windsled_hash in records:

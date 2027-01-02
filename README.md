@@ -124,6 +124,11 @@ that is usually the day after the ferry line posts the news. To correct a day, e
 `startDate` in `data/v1/live.json`; the job keeps the change. Days before the first entry have
 no known status, and a year of history is kept.
 
+### Past schedules
+
+Schedules stay in `v1/schedule.json` after they end, so that people can look back at the times
+of past years. The app shows them in All Schedules under Past Schedules.
+
 ### Holidays
 
 `data/holidays.json` lists days when the ferry runs different times, from the ferry line's
